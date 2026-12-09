@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>[PRUEBA DIAN] MARVAL | WorkSpace 1.0</title>
+<title> MARVAL | WorkSpace 1.0</title>
 <link rel="icon" type="image/png" href="/static/favicon.png?v=5">
 <link rel="shortcut icon" href="/static/favicon.ico?v=5">
 <script src="https://static.zohocdn.com/catalyst/sdk/js/4.6.2/catalystWebSDK.js"></script>
@@ -807,7 +807,7 @@ tr.dtot td{background:#F4F7FB}
 <div class="ah"><h1 id="anm">Bienvenido</h1><p>Seleccione el área en la que va a trabajar.</p></div>
 <div class="ag"></div>
 <button class="out" id="aout">Cerrar sesión</button></div>
-<div id="login" hidden><div class="lgw"><div class="lgb"><img src="/static/logo.png" alt="MARVAL"><span class="lgs"></span><b>WorkSpace 1.0</b></div><div class="lgcard"><div class="lgt"><small style="margin-top:0">Plataforma integral de Operación administrativa. Ingrese con su correo corporativo autorizado.</small></div>
+<div id="login" hidden><div class="lgw"><div class="lgb"><img src="/static/logo.png" alt="MARVAL"><span class="lgs"></span><b>WorkSpace 1.0</b></div><div class="lgcard"><div class="lgt"><b>Iniciar sesión</b><small>Plataforma integral de Operación administrativa. Ingrese con su correo corporativo.</small></div>
 <div id="catalyst-login"></div>
 <p class="err" id="le"></p><button type="button" class="sec" id="lout_cat" hidden>Cerrar sesión de Catalyst</button></div></div></div>
 
@@ -883,7 +883,7 @@ function nav(r){const it=(k,et,sub,on)=>`<button class="ni${sub?' nis':''} ${(su
   return`<div class="nig${NAVG.has(i)?' abierto':''}" data-g="${i}"><button class="ni nih${act?' act':''}" type="button">${ico(m[1])}${esc(m[0])}<span class="nic">›</span></button><div class="nisub">${S.map(([k,et])=>it(k,et,1,k===uno)).join('')}</div></div>`}).join('');
  const F=solo(MENU_FIN);
  $('#nav').innerHTML=solo(MENU_COMUN)+(AR?`<div class="nsec">${esc(areaNom(A))}</div>${AR}`:'')+(F?`<div class="nsec">Administración</div>${F}`:'');
- $('#urol').textContent=(ME.nombre&&ME.nombre!==(ME.correo||ME.usuario)?ME.nombre+' · ':'')+(ME.rol==='admin'?'Administrador'+(A?' · '+areaNom(A):''):areaNom(A)||(ME.cargo||'Usuario'));
+ $('#urol').textContent=(ME.rol==='admin'?'Administrador'+(A?' · '+areaNom(A):''):areaNom(A)||(ME.cargo||'Usuario'));
  $('#nav').querySelectorAll('.nig').forEach(g=>{
   g.querySelector('.nih').onclick=()=>{const i=+g.dataset.g,ab=!NAVG.has(i);ab?NAVG.add(i):NAVG.delete(i);g.classList.toggle('abierto',ab)};
 })}
@@ -2911,7 +2911,7 @@ async function boot(fl){
    }
    if(!CATALYST_MOUNTED&&window.catalyst&&catalyst.auth){
     CATALYST_MOUNTED=true;
-    catalyst.auth.signIn('catalyst-login',{service_url:'/'});
+    catalyst.auth.signIn('catalyst-login',{service_url:'/',css_url:'/static/login_catalyst.css'});
    }else if(!window.catalyst||!catalyst.auth){
     $('#le').textContent='No se pudo cargar el módulo de autenticación de Catalyst. Ejecute el aplicativo desde catalyst serve o AppSail.';
    }
@@ -2927,7 +2927,8 @@ async function boot(fl){
  else{if(!AR.includes(area))setArea(AR.includes(ME.area)?ME.area:AR[0]||'');$('#areas').hidden=true;$('#app').hidden=false}
  const ini=(ME.nombre||ME.correo||'?').split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
  $('#uav').textContent=$('#hav').textContent=ini;
- $('#unm').textContent=$('#hnm').textContent=ME.correo||ME.usuario;
+ $('#hnm').textContent=ME.correo||ME.usuario;
+ $('#unm').textContent=ME.nombre||ME.correo||ME.usuario;$('#unm').title=ME.correo||ME.usuario||'';
  render();cargarNov();
  fetch('/api/version').then(x=>x.json()).then(v=>{if(v.reiniciar&&!$('#reini')){const b=document.createElement('div');b.id='reini';b.className='rlbox bad';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:76px;z-index:60;max-width:720px;border-radius:14px';b.innerHTML=`<b>WorkSpace necesita reiniciarse</b><div>Se copió una versión nueva${v.en_disco&&v.en_disco!==v.version?' ('+esc(v.en_disco)+')':''} pero el servidor sigue con la anterior${v.version&&v.en_disco!==v.version?' ('+esc(v.version)+')':''}. Ejecute <b>DetenerWorkSpace.bat</b> y luego <b>IniciarWorkSpace.bat</b>.</div>`;document.body.appendChild(b)}}).catch(()=>{});
 }
