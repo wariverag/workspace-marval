@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>[hidden]{display:none!important}body{margin:0}</style>
+<title>Modelo de datos · Ingresos vs DIAN (Catalyst Lakehouse)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Visor interactivo del Modelo de Datos Catalyst Lakehouse (23 tablas: 7 Stratus Parquet + 16 Data Store ligero) */
+:root{
+  --bg:#F3F5F9;--dot:#D3DAE6;--card:#FFFFFF;--line:#DCE2EC;--row:#F6F8FB;
+  --fg:#152238;--soft:#5A6880;--mute:#8A96AA;--edge:#9AA9C0;--hot:#1E6FD9;--hot2:#E7F0FD;
+  --g-carga:#7A5AF8;--g-fuente:#1E6FD9;--g-res:#0E9384;--g-ges:#DC6803;--g-mae:#C11574;
+  --pq-bg:#E0F2FE;--pq-fg:#0369A1;--pq-bd:#BAE6FD;
+  --ds-bg:#F3E8FF;--ds-fg:#6D28D9;--ds-bd:#DDD6FE;
+  --ui:'Inter','Segoe UI',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121417;--dot:#262A31;--card:#1B1E23;--line:#2C313A;--row:#20242A;
+  --fg:#E6EAF0;--soft:#A3ADBD;--mute:#6E7888;--edge:#5B6576;--hot:#5B9BF0;--hot2:#1D2A3D;
+  --g-carga:#9B85FA;--g-fuente:#5B9BF0;--g-res:#2EC4B6;--g-ges:#F5A04A;--g-mae:#EE5BA8;
+  --pq-bg:#0C2D48;--pq-fg:#7DD3FC;--pq-bd:#1D4E89;
+  --ds-bg:#2E1A47;--ds-fg:#D8B4FE;--ds-bd:#4C1D95;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121417;--dot:#262A31;--card:#1B1E23;--line:#2C313A;--row:#20242A;
+  --fg:#E6EAF0;--soft:#A3ADBD;--mute:#6E7888;--edge:#5B6576;--hot:#5B9BF0;--hot2:#1D2A3D;
+  --g-carga:#9B85FA;--g-fuente:#5B9BF0;--g-res:#2EC4B6;--g-ges:#F5A04A;--g-mae:#EE5BA8;
+  --pq-bg:#0C2D48;--pq-fg:#7DD3FC;--pq-bd:#1D4E89;
+  --ds-bg:#2E1A47;--ds-fg:#D8B4FE;--ds-bd:#4C1D95;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui);font-size:12px;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:15px;font-weight:700;margin:0;white-space:nowrap}
+.sub{color:var(--soft);font-size:11px;margin-top:2px}
+.chips{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 9px;background:transparent;color:var(--fg);font:inherit;font-size:11px;cursor:pointer}
+.chip i{width:8px;height:8px;border-radius:50%;display:block}
+.chip[aria-pressed="false"]{opacity:.42}
+.chip:hover{border-color:var(--edge)}
+.sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.tools{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tools input{height:30px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg);padding:0 10px;font:inherit;width:165px}
+.tools select{height:30px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--fg);padding:0 8px;font:inherit;font-size:11px}
+.btn{height:30px;min-width:30px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;cursor:pointer;padding:0 9px}
+.btn:hover{border-color:var(--edge);background:var(--row)}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+#vp{position:relative;flex:1;overflow:hidden;cursor:grab;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:20px 20px;touch-action:none}
+#vp.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+svg#edges{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+svg path{fill:none;stroke:var(--edge);stroke-width:1.3}
+svg path.lh{stroke-dasharray:4 3;opacity:.55}
+svg path.on{stroke:var(--hot);stroke-width:2.1;opacity:1}
+svg path.dim{opacity:.1}
+svg circle{fill:var(--edge)}
+svg circle.on{fill:var(--hot)}
+svg circle.dim{opacity:.1}
+.t{position:absolute;width:276px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:opacity .15s;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.t.dim{opacity:.22}
+.t.on{border-color:var(--hot)}
+.th{display:flex;align-items:center;gap:6px;padding:8px 11px;border-bottom:1px solid var(--line);cursor:move;user-select:none}
+.th b{font-family:var(--mono);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th i{width:8px;height:8px;border-radius:50%;flex:none}
+.th .ly{font-family:var(--mono);font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:999px;flex:none;border:1px solid transparent}
+.th .ly.pq{background:var(--pq-bg);color:var(--pq-fg);border-color:var(--pq-bd)}
+.th .ly.ds{background:var(--ds-bg);color:var(--ds-fg);border-color:var(--ds-bd)}
+.th .cnt{margin-left:auto;color:var(--mute);font-size:11px;flex:none}
+.tpart{padding:4px 11px;font-size:10px;color:var(--soft);background:var(--row);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:6px;font-family:var(--mono)}
+.r{display:flex;align-items:center;gap:7px;height:25px;padding:0 11px;border-top:1px solid var(--row);cursor:pointer}
+.r:first-of-type{border-top:none}
+.r:hover{background:var(--row)}
+.r.on{background:var(--hot2)}
+.r .ic{width:14px;flex:none;color:var(--mute);font-size:10px;text-align:center}
+.r .ic.pk{color:var(--g-ges)}
+.r .ic.fk{color:var(--fg)}
+.r .n{font-family:var(--mono);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .ty{margin-left:auto;color:var(--mute);font-family:var(--mono);font-size:10px}
+#tip{position:fixed;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-width:310px;font-size:11px;color:var(--soft);z-index:5;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+#tip b{color:var(--fg);display:block;margin-bottom:2px;font-size:12px}
+#panel{position:absolute;right:16px;bottom:16px;width:355px;max-width:calc(100% - 32px);background:var(--card);border:1px solid var(--line);border-radius:16px;z-index:4;box-shadow:0 6px 24px rgba(15,23,42,.08)}
+#panel summary{padding:11px 16px;font-weight:700;font-size:13.5px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+#panel summary::after{content:"▾";color:var(--mute)}
+#panel[open] summary::after{content:"▴"}
+#panel ol{margin:0;padding:0 16px 14px 32px;display:flex;flex-direction:column;gap:7px;max-height:42vh;overflow:auto}
+#panel ol[hidden]{display:none}
+#panel li{color:var(--soft);line-height:1.42;cursor:pointer}
+#panel li b{color:var(--fg);font-family:var(--mono);font-weight:500;font-size:11px}
+#panel li:hover{color:var(--fg)}
+.leg{display:flex;gap:10px;padding:0 16px 10px;color:var(--mute);font-size:10.5px;flex-wrap:wrap;align-items:center}
+.leg .ly{font-family:var(--mono);font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:999px;border:1px solid transparent}
+.leg .ly.pq{background:var(--pq-bg);color:var(--pq-fg);border-color:var(--pq-bd)}
+.leg .ly.ds{background:var(--ds-bg);color:var(--ds-fg);border-color:var(--ds-bd)}
+.r .tg{font-size:9.5px;border-radius:999px;padding:1px 6px;margin-left:4px;flex:none}
+.r .tg.c{background:var(--row);color:var(--soft);border:1px solid var(--line)}
+.r .tg.a{background:var(--row);color:var(--mute);border:1px solid var(--line)}
+.r.x .n{text-decoration:line-through;color:var(--mute)}
+.r.x .ty{color:var(--mute)}
+body.opt .r.x{display:none}
+body:not(.opt) .r .tg{display:none}
+.chip.opt{border-color:var(--g-res)}
+.chip.opt[aria-pressed="true"]{background:var(--g-res);color:var(--card);border-color:var(--g-res)}
+.chip.opt[aria-pressed="true"] i{background:var(--card)!important}
+#optbox{display:none;padding:0 16px 14px;color:var(--soft);line-height:1.45}
+body.opt #optbox{display:block}
+#optbox ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;max-height:28vh;overflow:auto}
+#optbox b{color:var(--fg);font-family:var(--mono);font-weight:500;font-size:11px}
+#optbox .kpi{display:flex;gap:16px;margin-bottom:6px}
+#optbox .kpi div{display:flex;flex-direction:column}
+#optbox .kpi strong{font-size:20px;color:var(--fg)}
+@media (prefers-reduced-motion:reduce){.t{transition:none}}
+</style>
+</head><body>
+<header>
+  <div>
+    <h1>Modelo de datos · Ingresos vs DIAN (Catalyst Lakehouse)</h1>
+    <div class="sub">23 tablas (7 Stratus Parquet ZSTD · 6.05 MB + 16 Data Store ligero · &lt;2.500 filas) · DuckDB 384 MB global · 2 llaves Cache</div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="tools">
+    <select id="layer" aria-label="Filtrar por capa física">
+      <option value="all">Todas las capas (23)</option>
+      <option value="pq">Solo Stratus Parquet (7)</option>
+      <option value="ds">Solo Data Store ligero (16)</option>
+    </select>
+    <input id="q" type="search" placeholder="Buscar tabla o columna" aria-label="Buscar tabla o columna">
+    <button class="btn" id="zo" title="Alejar" aria-label="Alejar">−</button>
+    <button class="btn" id="zi" title="Acercar" aria-label="Acercar">+</button>
+    <button class="btn" id="fit">Ajustar</button>
+    <button class="btn" id="thm" title="Cambiar tema claro/oscuro">◐</button>
+  </div>
+</header>
+<div id="vp">
+  <div id="world"><svg id="edges"></svg></div>
+  <details id="panel" open>
+    <summary>Arquitectura y flujo del conciliador</summary>
+    <div class="leg">
+      <span>🔑 llave</span><span>◆ relación</span>
+      <span class="ly pq">PQ Stratus</span><span class="ly ds">DS ligero</span>
+    </div>
+    <div id="optbox"></div>
+    <ol id="steps"></ol>
+  </details>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const G={
+  carga:["Control Lakehouse","--g-carga"],
+  fuente:["Fuentes (Parquet)","--g-fuente"],
+  res:["Resultado y Overrides","--g-res"],
+  ges:["Gestión híbrida y FE","--g-ges"],
+  mae:["Maestros (Cache TTL)","--g-mae"]
+};
+
+// [nombre, grupo, capa('pq'|'ds'), particion/nota, descripción, columnas "nombre:tipo:pk"]
+const T=[
+ // Control Lakehouse & Operación (Data Store ligero)
+ ["ws_manifest","carga","ds","Unique: key_part · Nueva","Cerebro del Lakehouse: apunta cada partición lógica a su archivo .parquet inmutable en Stratus y guarda secuencias (__seq__) de IDs.",
+  "key_part:varchar:pk modulo:varchar tabla:varchar particion:varchar object_key:varchar version:bigint row_count:bigint meta_json:text updated_at:varchar"],
+ ["di_cargas","carga","ds","Staging en Stratus .json.gz","Historial de cargas importadas (DIAN, ERP, aux, prov). Reemplaza di_stage usando archivos comprimidos stage_key en Stratus.",
+  "ROWID:bigint:pk tipo:varchar archivo:varchar usuario:varchar cargado_en:varchar n:int companias:text meses:text avisos:text estado:varchar stage_key:varchar stratus_keys:text publicado_por:varchar publicado_en:varchar eliminado_por:varchar eliminado_en:varchar"],
+ ["di_locks","carga","ds","TTL 180s + heartbeat","Locks distribuidos para publicar, ejecutar conciliación, buckets di_res_mov, compactar gestión y refrescar áreas.",
+  "recurso_key:varchar:pk owner_job_id:varchar expires_at:bigint"],
+ ["di_jobs","carga","ds","Stale 300s · async","Seguimiento de trabajos largos en segundo plano (migrar_db, ejecutar, importar, publicar).",
+  "job_id:varchar:pk tipo:varchar estado:varchar progreso:int resultado_json:text error:text usuario:varchar updated_at:bigint"],
+ ["ws_usuarios","carga","ds","RBAC WorkSpace","Usuarios del portal y árbol de permisos por módulo/acción (permisos_json).",
+  "email:varchar:pk prefijo:varchar nombre:varchar rol:varchar cargo:varchar area:varchar activo:bool permisos_json:text catalyst_user_id:varchar ultimo_ingreso:varchar actualizado_por:varchar actualizado_en:varchar"],
+
+ // Fuentes importadas (Stratus Parquet ZSTD)
+ ["di_dian","fuente","pq","part=compania (8 arch)","Facturas y notas crédito reportadas en la DIAN. Particionada por NIT matriz para pruning exacto.",
+  "id:bigint:pk carga_id:varchar compania:varchar factura:varchar tipo_doc:varchar cufe:varchar prefijo:varchar folio:varchar fecha:varchar nit:varchar receptor:varchar iva:double total:double valor:double estado:varchar grupo:varchar"],
+ ["di_prov","fuente","pq","part=all (1 arch)","Facturas del proveedor tecnológico: estado DIAN (descripcion_dian prevalece) y rechazos.",
+  "factura:varchar:pk carga_id:varchar prefijo:varchar consecutivo:varchar tipo_doc:varchar cufe:varchar nit:varchar nombre:varchar total:double base:double fecha:varchar estado_dian:varchar descripcion_dian:varchar estado_factura:varchar rechazos:int"],
+ ["di_erp","fuente","pq","part=all (1 arch)","Facturas en JD Edwards con su número de batch contable (puente entre factura DIAN y auxiliar).",
+  "id:bigint:pk carga_id:varchar compania:varchar factura:varchar prefijo:varchar consecutivo:varchar batch:varchar an8:varchar cliente:varchar hc:varchar proyecto:varchar fecha:varchar iva:double total:double tipo_doc:varchar estado_fe:varchar usuario:varchar"],
+ ["di_aux","fuente","pq","part=mes (9 arch)","Auxiliar contable de ingresos (cuentas 4 y 8???4). Tabla más grande, particionada por mes (AAAA-MM).",
+  "id:bigint:pk carga_id:varchar compania:varchar sucursal:varchar ciudad:varchar codigo_cuenta:varchar an8:varchar descripcion_an8:varchar fecha:varchar libro:varchar descripcion_cuenta:varchar documento:varchar tipo_documento:varchar proyecto:varchar descripcion_proyecto:varchar batch:varchar descripcion_batch:varchar cuenta_contable:varchar inicial:double debito:double credito:double usuario:varchar mes:varchar"],
+
+ // Resultado del cruce y Overrides
+ ["di_res_fact","res","pq","part=compania (8 arch)","Resultado de conciliación por factura DIAN: esperado vs libros, diferencia, estado, etapa y área.",
+  "compania:varchar:pk factura:varchar:pk fecha:varchar mes:varchar nit:varchar receptor:varchar tipo_doc:varchar valor_dian:double esperado:double libros:double diferencia:double estado:varchar etapa:varchar observacion:varchar n_mov:int usuario:varchar area:varchar proveedor:varchar"],
+ ["di_res_mov","res","pq","part=b0..b7 (7 buckets)","Resultado por movimiento del auxiliar agrupado en 8 buckets CRC32 (evita micro-archivos; lock por bucket).",
+  "aux_id:bigint:pk compania:varchar factura:varchar estado:varchar diferencia:double etapa:varchar observacion:varchar area:varchar"],
+ ["di_runs","res","ds","1 fila por unidad","Última ejecución del conciliador por compañía (resumen JSON de conteos por estado y regla).",
+  "run_id:varchar:pk compania:varchar usuario:varchar ejecutado_en:varchar resumen:text estado:varchar"],
+ ["lh_manual","res","ds","Vista DuckDB: di_manual · Nueva","Cruces manuales movimiento ↔ factura sin FK a Data Store (aplicados en Etapa 0 antes de la cascada).",
+  "aux_id:bigint:pk compania:varchar factura:varchar usuario:varchar creado_en:varchar observacion:text factor:double"],
+ ["lh_usu_manual","res","ds","Vista DuckDB: di_usu_manual · Nueva","Reasignación manual del usuario responsable por movimiento (prevalece sobre di_aux.usuario).",
+  "aux_id:bigint:pk usuario:varchar asignado_por:varchar asignado_en:varchar"],
+
+ // Gestión híbrida y Ajustes
+ ["di_gestion_base","ges","pq","part=all (1 arch · 75 KB)","Histórico compactado de observaciones de gestión (12.792+ filas en Stratus Parquet).",
+  "id:bigint:pk compania:varchar tipo:varchar clave:varchar area:varchar texto:varchar usuario:varchar creado_en:varchar causal:varchar concepto:varchar"],
+ ["di_gestion","ges","ds","Delta vivo → compactar","Observaciones recientes escritas en tiempo real; se fusionan hacia di_gestion_base.parquet al compactar.",
+  "compania:varchar tipo:varchar clave:varchar area:varchar texto:varchar usuario:varchar creado_en:varchar causal:varchar concepto:varchar batch_uuid:varchar"],
+ ["di_fiscal_aj","ges","ds","Llave: key_aj","Ajustes manuales de Conciliación FE por unidad, periodo, compañía y cuenta.",
+  "key_aj:varchar:pk unidad:varchar periodo:varchar compania:varchar cuenta:varchar aumento:double ajuste:double observacion:text usuario:varchar fecha:varchar"],
+
+ // Maestros (Data Store ligero con caché TTL ds_ver)
+ ["di_companias","mae","ds","Agrupa por NIT matriz","Compañías JDE (5 dígitos), NIT matriz y factor proporcional (compañía especial RR/FX).",
+  "compania:varchar:pk nombre:varchar nit:varchar nombre_matriz:varchar factor:double docs_factor:varchar actualizado_por:varchar actualizado_en:varchar"],
+ ["di_usuarios","mae","ds","Usuario ERP → área","Usuarios del ERP y área contable responsable de gestionar diferencias y No facturados.",
+  "usuario:varchar:pk nombre:varchar area:varchar actualizado_por:varchar actualizado_en:varchar"],
+ ["di_puc","mae","ds","Plan único de cuentas","Cuentas contables, nombre y nivel para Balance de prueba y Conciliación FE.",
+  "codigo:varchar:pk nombre:varchar nivel:varchar actualizado_por:varchar actualizado_en:varchar"],
+ ["di_fiscal","mae","ds","Cruce por prefijo%","Tratamiento fiscal por prefijo de cuenta y compañía: % ajuste, no facturable y depurar.",
+  "key_fiscal:varchar:pk prefijo:varchar compania:varchar descripcion:varchar pct_ajuste:double no_facturable:varchar depurar:int actualizado_por:varchar actualizado_en:varchar"],
+ ["di_conceptos","mae","ds","Catálogo controlado","Lista de conceptos válidos para clasificar gestión de pendientes y No facturados.",
+  "concepto:varchar:pk descripcion:varchar orden:int actualizado_por:varchar actualizado_en:varchar"],
+ ["di_reglas","mae","ds","Clave / valor","Parámetros generales: tolerancia ($1), cuentas (4 8???4), campo_usuario y causales.",
+  "clave:varchar:pk valor:text"],
+];
+
+// [origen, destino, título, explicación, paso (0=estructural, 1..9=flujo), tipo('' | 'lh')]
+const R=[
+ // Punteros Lakehouse (ws_manifest -> tablas Parquet)
+ ["ws_manifest.object_key","di_dian.id","Puntero Lakehouse","Manifiesto atómico hacia particiones Parquet por compañía en Stratus.",1,"lh"],
+ ["ws_manifest.object_key","di_prov.factura","Puntero Lakehouse","Manifiesto hacia di_prov/part=all.",1,"lh"],
+ ["ws_manifest.object_key","di_erp.id","Puntero Lakehouse","Manifiesto hacia di_erp/part=all.",1,"lh"],
+ ["ws_manifest.object_key","di_aux.id","Puntero Lakehouse","Manifiesto hacia particiones mensuales de di_aux en Stratus.",1,"lh"],
+ ["ws_manifest.object_key","di_res_fact.compania","Puntero Lakehouse","Manifiesto hacia di_res_fact por compañía.",1,"lh"],
+ ["ws_manifest.object_key","di_res_mov.aux_id","Puntero Lakehouse (Buckets)","Manifiesto hacia los 8 buckets deterministas b0..b7 de di_res_mov.",1,"lh"],
+ ["ws_manifest.object_key","di_gestion_base.id","Puntero Lakehouse","Manifiesto hacia el histórico compactado di_gestion_base.",1,"lh"],
+
+ // Cargas
+ ["di_dian.carga_id","di_cargas.ROWID","Origen de carga","Cada fila conserva su carga_id; al eliminar una carga se filtran sus filas.",0,""],
+ ["di_prov.carga_id","di_cargas.ROWID","Origen de carga","",0,""],
+ ["di_erp.carga_id","di_cargas.ROWID","Origen de carga","",0,""],
+ ["di_aux.carga_id","di_cargas.ROWID","Origen de carga","Eliminar carga aux limpia también lh_manual y di_res_mov bajo lock.",0,""],
+
+ // Flujo principal del conciliador
+ ["di_res_fact.factura","di_dian.factura","Cruce 2 · factura DIAN","El resultado arranca de cada factura DIAN (compania + factura).",2,""],
+ ["di_erp.factura","di_dian.factura","Cruce 3 · factura en ERP","Ubica la factura DIAN en JDE para obtener su número de batch.",3,""],
+ ["di_aux.batch","di_erp.batch","Cruce 4 · batch contable","Con (compania, batch) se asocian los movimientos del auxiliar (desempate AN8 → NIT).",4,""],
+ ["di_res_mov.aux_id","di_aux.id","Cruce 5 · movimiento asignado","Cada movimiento queda en un bucket b0..b7 con su factura o como No facturado.",5,""],
+ ["di_res_mov.factura","di_res_fact.factura","Movimientos → factura","La suma de movimientos da el valor en libros vs esperado.",5,""],
+ ["di_prov.factura","di_dian.factura","Cruce 6 · proveedor","Aporta estado DIAN (descripcion_dian), rechazos y facturas no transmitidas (batch O(1)).",6,""],
+
+ // Maestros
+ ["di_dian.compania","di_companias.nit","Unidad (NIT matriz)","Las compañías JDE con el mismo NIT se concilian como una sola unidad.",7,""],
+ ["di_erp.compania","di_companias.compania","Compañía JDE","",0,""],
+ ["di_aux.compania","di_companias.compania","Compañía JDE","",0,""],
+ ["di_res_fact.compania","di_companias.nit","Unidad (NIT matriz)","El factor de la compañía ajusta el valor esperado.",7,""],
+ ["di_runs.compania","di_companias.nit","Última corrida","",0,""],
+ ["di_aux.codigo_cuenta","di_fiscal.prefijo","Prefijo fiscal","Cruce por prefijo: define % ajuste y si la cuenta es no facturable.",7,""],
+ ["di_aux.codigo_cuenta","di_puc.codigo","Cuenta PUC","Nombre y nivel de la cuenta.",0,""],
+ ["di_aux.usuario","di_usuarios.usuario","Usuario → área","Define el área responsable de gestionar la diferencia.",8,""],
+ ["lh_usu_manual.usuario","di_usuarios.usuario","Usuario reasignado","",0,""],
+ ["lh_usu_manual.aux_id","di_aux.id","Reasignación manual","Prevalece sobre di_aux.usuario; refresca solo el bucket de la compañía afectada.",8,""],
+
+ // Overrides y Gestión híbrida
+ ["lh_manual.aux_id","di_aux.id","Cruce manual (Etapa 0)","Inyectado como vista DuckDB di_manual; se aplica antes de la cascada bajo lock.",9,""],
+ ["di_gestion.clave","di_aux.id","Gestión delta (vivo)","tipo='mov': clave=CAST(aux_id); tipo='factura': clave=factura.",9,""],
+ ["di_gestion.clave","di_gestion_base.clave","Compactación híbrida","POST compactar-gestion fusiona el delta de Data Store hacia di_gestion_base.parquet.",9,"lh"],
+ ["di_gestion.concepto","di_conceptos.concepto","Concepto","",0,""],
+ ["di_fiscal_aj.cuenta","di_puc.codigo","Ajuste por cuenta","",0,""],
+ ["di_fiscal_aj.compania","di_companias.compania","Compañía","",0,""],
+];
+
+const PASOS=[
+ [1,"ws_manifest → Stratus Parquet","Punteros atómicos en Data Store hacia <b>35 archivos .parquet ZSTD</b> (6.05 MB) sincronizados en <b>/tmp/lakehouse</b> y leídos por DuckDB (384 MB global)."],
+ [2,"di_dian → di_res_fact","Se parte de cada factura DIAN por <b>compania (NIT) + factura</b>."],
+ [3,"di_dian → di_erp","Se ubica en JD Edwards por <b>compania + factura</b> para obtener el <b>batch</b>."],
+ [4,"di_erp → di_aux","Con <b>compania + batch</b> se traen los movimientos del auxiliar (particionado por <b>mes</b>)."],
+ [5,"di_aux → di_res_mov (8 buckets)","Cada movimiento se persiste en su bucket determinista <b>b0..b7</b> bajo lock corto por bucket."],
+ [6,"di_prov → di_dian","Complementa <b>descripcion_dian</b>, rechazos y facturas no transmitidas en 1 consulta batch O(1)."],
+ [7,"Maestros (Cache TTL 2 s)","<b>di_companias.factor</b> y <b>di_fiscal.prefijo</b> ajustan el valor esperado."],
+ [8,"di_aux / lh_usu_manual → di_usuarios","El usuario efectivo define el <b>área responsable</b>."],
+ [9,"lh_manual + Gestión híbrida","Cruces manuales (Etapa 0) y observaciones en <b>di_gestion</b> (delta) + <b>di_gestion_base</b> (Parquet)."],
+];
+
+const ST={
+ "di_dian.cufe":["x","Se guarda y nunca se lee; es el campo más largo (96 chars)."],
+ "di_dian.prefijo":["x","Ya viene concatenado en factura."],
+ "di_dian.folio":["x","Ya viene concatenado en factura."],
+ "di_dian.grupo":["x","Solo filtra «Recibido» al importar; luego no se lee."],
+ "di_dian.iva":["c","Se muestra en «Ver carga»; valor = total − IVA se calcula al importar."],
+ "di_prov.prefijo":["x","Ya viene en factura."],
+ "di_prov.consecutivo":["x","Ya viene en factura."],
+ "di_prov.cufe":["x","Se guarda y nunca se lee."],
+ "di_prov.estado_dian":["x","No se lee: se usa descripcion_dian."],
+ "di_prov.tipo_doc":["c","Solo «Ver carga» y no transmitidas."],"di_prov.nit":["c","Solo «Ver carga» y no transmitidas."],"di_prov.base":["c","Solo «Ver carga»."],
+ "di_prov.estado_factura":["c","Solo «Ver carga»."],"di_prov.rechazos":["c","Solo «Ver carga» y reporte proveedor."],
+ "di_erp.prefijo":["x","Ya viene en factura."],"di_erp.consecutivo":["x","Ya viene en factura."],
+ "di_erp.proyecto":["x","No se lee (en pantalla se muestra hc)."],"di_erp.estado_fe":["x","No se lee."],
+ "di_erp.cliente":["c","Solo «Ver carga»."],"di_erp.hc":["c","Solo «Ver carga»."],"di_erp.fecha":["c","Solo «Ver carga»."],
+ "di_erp.iva":["c","Solo «Ver carga»."],"di_erp.total":["c","Solo «Ver carga»."],"di_erp.tipo_doc":["c","Solo «Ver carga»."],
+ "di_aux.sucursal":["x","Columna nominal en motor.py; ninguna regla la evalúa."],
+ "di_aux.ciudad":["x","Columna nominal en motor.py; ninguna regla la evalúa."],
+ "di_aux.descripcion_proyecto":["x","Se guarda y nunca se lee."],
+ "di_aux.descripcion_cuenta":["c","Pantallas y «Ver carga» (también sale de di_puc)."],
+ "di_fiscal.descripcion":["c","Solo pantalla de tratamiento fiscal."],
+ "di_cargas.publicado_por":["a","Auditoría de carga."],"di_cargas.publicado_en":["a","Auditoría de carga."],
+ "di_cargas.eliminado_por":["a","Auditoría de carga."],"di_cargas.eliminado_en":["a","Auditoría de carga."],
+ "lh_usu_manual.asignado_por":["a","Auditoría de reasignación."],"lh_usu_manual.asignado_en":["a","Auditoría de reasignación."],
+};
+["di_companias","di_usuarios","di_puc","di_fiscal","di_conceptos","ws_usuarios"].forEach(t=>{ST[t+".actualizado_por"]=["a","Auditoría del maestro."];ST[t+".actualizado_en"]=["a","Auditoría del maestro."]});
+
+const W=276,HH=35,PH=22,RH=26,GX=112,GY=32;
+const world=document.getElementById('world'),svg=document.getElementById('edges'),vp=document.getElementById('vp'),tip=document.getElementById('tip');
+const tabs={},on=new Set(Object.keys(G));
+let LAYER='all',OPT=false;
+const fkCols=new Set();R.forEach(r=>{fkCols.add(r[0]);fkCols.add(r[1])});
+const colOf=(n,g)=>g==='carga'?0:g==='fuente'?(['di_dian','di_prov'].includes(n)?1:2):g==='res'?3:g==='ges'?4:5;
+
+T.forEach(([n,g,ly,part,d,cs])=>{
+  const cols=cs.split(' ').map(s=>{const[a,b,c]=s.split(':');const st=(ST[n+'.'+a]||['u'])[0];return{n:a,t:b,pk:c==='pk',st}});
+  const el=document.createElement('div');el.className='t';el.dataset.t=n;
+  const nx=cols.filter(c=>c.st!=='x').length;
+  el.innerHTML=`<div class="th"><i style="background:var(${G[g][1]})"></i><b>${n}</b><span class="ly ${ly}">${ly==='pq'?'PQ':'DS'}</span><span class="cnt" data-a="${cols.length}" data-o="${nx}">${cols.length}</span></div>`+
+   `<div class="tpart"><span>${ly==='pq'?'Stratus Parquet ZSTD':'Data Store ligero'}</span><span>${part}</span></div>`+
+   cols.map(c=>{const k=n+'.'+c.n;const ic=c.pk?'<span class="ic pk">🔑</span>':fkCols.has(k)?'<span class="ic fk">◆</span>':'<span class="ic">◇</span>';
+     const tg=c.st==='c'?'<span class="tg c">consulta</span>':c.st==='a'?'<span class="tg a">auditoría</span>':'';
+     return `<div class="r${c.st==='x'?' x':''}" data-k="${k}">${ic}<span class="n">${c.n}</span>${tg}<span class="ty">${c.t}</span></div>`}).join('');
+  world.appendChild(el);
+  tabs[n]={el,g,ly,part,d,cols,x:0,y:0};
+});
+
+const visCols=o=>o.cols.filter(c=>!(OPT&&c.st==='x'));
+const isVisTab=o=>on.has(o.g)&&(LAYER==='all'||o.ly===LAYER);
+
+function layout(){
+  const colY=[40,40,40,40,40,40];
+  Object.entries(tabs).forEach(([n,o])=>{
+    const ci=colOf(n,o.g);
+    o.x=40+ci*(W+GX);o.y=colY[ci];
+    colY[ci]+=HH+PH+visCols(o).length*RH+GY;
+    o.el.style.left=o.x+'px';o.el.style.top=o.y+'px';
+    const k=o.el.querySelector('.cnt');k.textContent=OPT?k.dataset.o:k.dataset.a;
+  });
+}
+layout();
+
+function anchor(k,side){
+  const[t,c]=k.split('.');const o=tabs[t];
+  const i=Math.max(0,visCols(o).findIndex(z=>z.n===c));
+  return{x:o.x+(side>0?W:0),y:o.y+HH+PH+i*RH+RH/2};
+}
+
+let paths=[];
+function draw(){
+  svg.innerHTML='';paths=[];
+  R.forEach((r,i)=>{
+    const ta=r[0].split('.')[0],tb=r[1].split('.')[0];
+    const A=tabs[ta],B=tabs[tb];if(!A||!B||!isVisTab(A)||!isVisTab(B))return;
+    let sa,sb;
+    if(A.x+W<B.x){sa=1;sb=-1}else if(B.x+W<A.x){sa=-1;sb=1}else{sa=1;sb=1}
+    const p=anchor(r[0],sa),q=anchor(r[1],sb);
+    let d;
+    if(sa===sb){const mx=Math.max(p.x,q.x)+28+(i%5)*6;d=`M${p.x},${p.y} H${mx} V${q.y} H${q.x}`}
+    else{const mx=(p.x+q.x)/2+((i%7)-3)*7;d=`M${p.x},${p.y} H${mx} V${q.y} H${q.x}`}
+    const pe=document.createElementNS('http://www.w3.org/2000/svg','path');
+    pe.setAttribute('d',d);if(r[5]==='lh')pe.classList.add('lh');pe.dataset.i=i;svg.appendChild(pe);
+    const ce=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    ce.setAttribute('cx',q.x);ce.setAttribute('cy',q.y);ce.setAttribute('r',3);svg.appendChild(ce);
+    paths.push({i,pe,ce,a:ta,b:tb,r});
+  });
+  Object.values(tabs).forEach(o=>o.el.hidden=!isVisTab(o));
+}
+
+function hi(fn){
+  const act=new Set();
+  paths.forEach(p=>{const h=fn&&fn(p);p.pe.classList.toggle('on',!!h);p.ce.classList.toggle('on',!!h);p.pe.classList.toggle('dim',!!fn&&!h);p.ce.classList.toggle('dim',!!fn&&!h);if(h){act.add(p.a);act.add(p.b)}});
+  return act;
+}
+function focusSet(act,fn){Object.entries(tabs).forEach(([n,o])=>{o.el.classList.toggle('dim',!!fn&&!act.has(n));o.el.classList.toggle('on',false)})}
+
+let pinned=null;
+world.addEventListener('mouseover',e=>{
+  if(pinned)return;
+  const row=e.target.closest('.r'),t=e.target.closest('.t');
+  if(row){
+    const k=row.dataset.k;const f=p=>p.r[0]===k||p.r[1]===k;const a=hi(f);a.add(k.split('.')[0]);focusSet(a,f);
+    const rel=R.filter(r=>r[0]===k||r[1]===k);
+    if(rel.length){tip.innerHTML=rel.map(r=>`<b>${r[2]}</b>${r[0]} → ${r[1]}${r[3]?'<br>'+r[3]:''}`).join('<hr style="border:none;border-top:1px solid var(--line);margin:6px 0">');tip.hidden=false}
+    else tip.hidden=true;
+    const st=ST[k];if(st){tip.innerHTML=(rel.length?tip.innerHTML+'<hr style="border:none;border-top:1px solid var(--line);margin:6px 0">':'')+`<b>${st[0]==='x'?'Sin uso en cruce':st[0]==='c'?'Solo consulta':'Auditoría'}</b>${st[1]}`;tip.hidden=false}
+  } else if(t){
+    const n=t.dataset.t,o=tabs[n];const f=p=>p.a===n||p.b===n;const a=hi(f);a.add(n);focusSet(a,f);
+    tip.innerHTML=`<b>${n} (${o.ly==='pq'?'Stratus Parquet':'Data Store ligero'})</b>${o.part}<br>${o.d}`;tip.hidden=false;
+  }
+});
+world.addEventListener('mousemove',e=>{tip.style.left=Math.min(e.clientX+14,innerWidth-325)+'px';tip.style.top=Math.min(e.clientY+14,innerHeight-120)+'px'});
+world.addEventListener('mouseout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('.t')){if(!pinned){hi(null);focusSet(new Set(),null)}tip.hidden=true}});
+
+let s=.75,tx=0,ty=0;const apply=()=>{world.style.transform=`translate(${tx}px,${ty}px) scale(${s})`};
+let mode=null,sx,sy,ox,oy,dragT=null;
+vp.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#panel'))return;
+  const th=e.target.closest('.th');
+  if(th){dragT=tabs[th.parentElement.dataset.t];mode='t';ox=dragT.x;oy=dragT.y}else{mode='p';ox=tx;oy=ty;vp.classList.add('drag')}
+  sx=e.clientX;sy=e.clientY;vp.setPointerCapture(e.pointerId);
+});
+vp.addEventListener('pointermove',e=>{if(!mode)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+  if(mode==='p'){tx=ox+dx;ty=oy+dy;apply()}else{dragT.x=ox+dx/s;dragT.y=oy+dy/s;dragT.el.style.left=dragT.x+'px';dragT.el.style.top=dragT.y+'px';draw()}});
+vp.addEventListener('pointerup',()=>{mode=null;vp.classList.remove('drag')});
+function zoom(f,cx,cy){const r=vp.getBoundingClientRect();cx??=r.width/2;cy??=r.height/2;const ns=Math.min(2,Math.max(.22,s*f));tx=cx-(cx-tx)*ns/s;ty=cy-(cy-ty)*ns/s;s=ns;apply()}
+vp.addEventListener('wheel',e=>{if(e.target.closest('#panel'))return;e.preventDefault();const r=vp.getBoundingClientRect();zoom(e.deltaY<0?1.1:1/1.1,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+document.getElementById('zi').onclick=()=>zoom(1.2);document.getElementById('zo').onclick=()=>zoom(1/1.2);
+function fit(){
+  const v=Object.values(tabs).filter(o=>!o.el.hidden);if(!v.length)return;
+  const x0=Math.min(...v.map(o=>o.x)),y0=Math.min(...v.map(o=>o.y)),x1=Math.max(...v.map(o=>o.x+W)),y1=Math.max(...v.map(o=>o.y+o.el.offsetHeight));
+  const r0=vp.getBoundingClientRect();const pw=(document.getElementById('panel').open&&r0.width>920)?380:0;
+  const r={width:r0.width-pw,height:r0.height};
+  s=Math.min(1.05,Math.max(.22,Math.min((r.width-40)/(x1-x0+80),(r.height-40)/(y1-y0+60))));
+  tx=20-(x0-40)*s;ty=20-(y0-30)*s;apply();
+}
+document.getElementById('fit').onclick=fit;
+document.getElementById('thm').onclick=()=>{
+  const cur=document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme=cur==='dark'?'light':'dark';
+};
+document.getElementById('layer').addEventListener('change',e=>{LAYER=e.target.value;draw();fit()});
+
+const chips=document.getElementById('chips');
+Object.entries(G).forEach(([k,[l,c]])=>{
+  const b=document.createElement('button');b.className='chip';b.setAttribute('aria-pressed','true');
+  b.innerHTML=`<i style="background:var(${c})"></i>${l}`;
+  b.onclick=()=>{on.has(k)?on.delete(k):on.add(k);b.setAttribute('aria-pressed',on.has(k));draw()};
+  chips.appendChild(b);
+});
+{
+  const XS=Object.entries(ST).filter(([k,v])=>v[0]==='x');
+  const tot=Object.values(tabs).reduce((a,o)=>a+o.cols.length,0);
+  const ob=document.getElementById('optbox');
+  ob.innerHTML=`<div class="kpi"><div><strong>${tot} → ${tot-XS.length}</strong>columnas</div><div><strong>${XS.length}</strong>sin uso en cruce</div></div>
+  Ninguna es llave ni entra al motor: quitarlas en una fase futura ahorra espacio adicional en Parquet sin cambiar resultados.
+  <ul>${XS.map(([k,v])=>`<li data-k="${k}"><b>${k}</b> · ${v[1]}</li>`).join('')}</ul>`;
+  const sep=document.createElement('span');sep.className='sep';chips.appendChild(sep);
+  const b=document.createElement('button');b.className='chip opt';b.setAttribute('aria-pressed','false');
+  b.innerHTML='<i style="background:var(--g-res)"></i>Optimizado';
+  b.onclick=()=>{
+    OPT=!OPT;b.setAttribute('aria-pressed',OPT);document.body.classList.toggle('opt',OPT);
+    document.querySelector('#panel summary').firstChild.textContent=OPT?'Modelo optimizado (columnas)':'Arquitectura y flujo del conciliador';
+    document.getElementById('steps').hidden=OPT;layout();draw();fit();
+  };
+  chips.appendChild(b);
+}
+
+document.getElementById('q').addEventListener('input',e=>{
+  const q=e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.r').forEach(r=>r.classList.toggle('on',!!q&&r.dataset.k.split('.')[1].includes(q)));
+  if(!q){focusSet(new Set(),null);return}
+  const hit=new Set(Object.keys(tabs).filter(n=>n.includes(q)||tabs[n].cols.some(c=>c.n.includes(q))));
+  focusSet(hit,()=>1);
+});
+
+const ol=document.getElementById('steps');
+PASOS.forEach(([n,t,x])=>{
+  const li=document.createElement('li');li.innerHTML=`<b>${t}</b><br>${x}`;
+  li.onmouseenter=()=>{const f=p=>p.r[4]===n;const a=hi(f);focusSet(a,f)};
+  li.onmouseleave=()=>{hi(null);focusSet(new Set(),null)};
+  ol.appendChild(li);
+});
+
+draw();requestAnimationFrame(fit);addEventListener('resize',fit);
+</script>
+</body></html>

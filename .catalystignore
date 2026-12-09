@@ -1,0 +1,14 @@
+datos/**
+pruebas/**
+scripts/**
+**/__pycache__/**
+**/*.pyc
+**/*.pyo
+**/*.db
+**/*.log
+**/*.zip
+.env
+.pytest_cache/**
+*.md
+.agents/**
+Modelo_datos_*.html

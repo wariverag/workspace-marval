@@ -1,0 +1,10 @@
+flask
+werkzeug
+waitress
+pandas
+numpy
+openpyxl
+xlsxwriter
+python-calamine
+zcatalyst-sdk
+duckdb

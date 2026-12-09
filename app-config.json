@@ -1,0 +1,27 @@
+{
+  "command": "python3 app.py",
+  "build_path": ".",
+  "stack": "python_3_11",
+  "env_variables": {
+    "WORKSPACE_BACKEND": "lakehouse",
+    "MARVAL_LAKEHOUSE_MODE": "catalyst",
+    "MARVAL_STRATUS_BUCKET": "dian-archivos-dev",
+    "MARVAL_CACHE_SEGMENT": "dian_cache",
+    "MARVAL_LAKEHOUSE_PREFIX": "lakehouse",
+    "MARVAL_LAKEHOUSE_TMP": "/tmp/lakehouse",
+    "MARVAL_DUCKDB_MEM": "384MB",
+    "MARVAL_DUCKDB_THREADS": "2",
+    "MARVAL_DS_MAX_CONCURRENT": "8",
+    "MARVAL_DS_VER_TTL": "2",
+    "MARVAL_RES_MOV_BUCKETS": "8",
+    "MARVAL_LOCK_TTL": "180",
+    "MARVAL_JOB_STALE_SEC": "300",
+    "MARVAL_SCHEMA_PUBLICO": "1",
+    "MARVAL_PERF": "1",
+    "FLASK_SECRET_KEY": "marval-workspace-dian-lakehouse-dev-key"
+  },
+  "memory": 2048,
+  "catalyst_auth": true,
+  "login_redirect": "/",
+  "scripts": {}
+}
